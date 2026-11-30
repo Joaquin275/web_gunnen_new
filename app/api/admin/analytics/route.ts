@@ -5,9 +5,24 @@ import { authOptions } from "@/lib/auth";
 import { expirePendingReservations } from "@/lib/pending-reservations";
 
 const WEEKDAYS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isLunch(time: string) {
   return time.startsWith("13") || time.startsWith("14");
+}
+
+function dateKey(year: number, monthIndex: number, day: number) {
+  return `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+function startOfDay(iso: string) {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function endOfDay(iso: string) {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(year, month - 1, day, 23, 59, 59, 999);
 }
 
 export async function GET(request: Request) {
@@ -18,13 +33,30 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const monthParam = searchParams.get("month");
+  const requestedFrom = searchParams.get("from");
+  const requestedTo = searchParams.get("to");
 
   const now = new Date();
   const year = monthParam ? parseInt(monthParam.split("-")[0]) : now.getFullYear();
   const month = monthParam ? parseInt(monthParam.split("-")[1]) - 1 : now.getMonth();
 
-  const from = new Date(year, month, 1);
-  const to = new Date(year, month + 1, 0, 23, 59, 59, 999);
+  let fromKey: string;
+  let toKey: string;
+  if (requestedFrom || requestedTo) {
+    const start = requestedFrom || requestedTo || "";
+    const end = requestedTo || requestedFrom || "";
+    if (!ISO_DATE.test(start) || !ISO_DATE.test(end)) {
+      return NextResponse.json({ error: "Rango de fechas inválido" }, { status: 400 });
+    }
+    fromKey = start <= end ? start : end;
+    toKey = start <= end ? end : start;
+  } else {
+    fromKey = dateKey(year, month, 1);
+    toKey = dateKey(year, month, new Date(year, month + 1, 0).getDate());
+  }
+
+  const from = startOfDay(fromKey);
+  const to = endOfDay(toKey);
 
   const [monthReservations, history, giftCards] = await Promise.all([
     prisma.reservation.findMany({
@@ -159,7 +191,7 @@ export async function GET(request: Request) {
     : 0;
 
   const topRepeat = [...visitsByEmail.values()]
-    .filter((c) => c.visits >= 2)
+    .filter((c) => c.visits >= 2 && monthEmails.has(c.email))
     .sort((a, b) => b.visits - a.visits || b.spent - a.spent)
     .slice(0, 12)
     .map((c) => ({
@@ -204,7 +236,9 @@ export async function GET(request: Request) {
   const circulating = giftCards.filter((g) => g.status === "ACTIVE" || g.status === "AVAILABLE");
 
   return NextResponse.json({
-    month: `${year}-${String(month + 1).padStart(2, "0")}`,
+    month: fromKey.slice(0, 7),
+    from: fromKey,
+    to: toKey,
     totalCovers,
     totalReservations,
     depositTotal,

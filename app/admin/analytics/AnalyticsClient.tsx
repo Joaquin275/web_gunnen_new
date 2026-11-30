@@ -76,6 +76,8 @@ interface CommandData {
 
 interface AnalyticsData {
   month: string;
+  from?: string;
+  to?: string;
   totalCovers: number;
   totalReservations: number;
   depositTotal: number;
@@ -224,15 +226,29 @@ export default function AnalyticsClient() {
   });
   const [data, setData] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [rangeFrom, setRangeFrom] = useState("");
+  const [rangeTo, setRangeTo] = useState("");
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  const fetchData = useCallback(async (m: string, silent = false) => {
+  const activeFrom = rangeFrom || rangeTo;
+  const activeTo = rangeTo || rangeFrom;
+  const customRange = Boolean(activeFrom && activeTo);
+  const periodFrom = customRange && activeFrom > activeTo ? activeTo : activeFrom;
+  const periodTo = customRange && activeFrom > activeTo ? activeFrom : activeTo;
+
+  const fetchData = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     else setRefreshing(true);
     try {
-      const res = await fetch(`/api/admin/analytics?month=${m}`);
+      const params = new URLSearchParams();
+      if (periodFrom && periodTo) {
+        params.set("from", periodFrom);
+        params.set("to", periodTo);
+      } else {
+        params.set("month", month);
+      }
+      const res = await fetch(`/api/admin/analytics?${params}`);
       const json = await res.json();
       setData(json);
       setLastUpdated(new Date());
@@ -240,39 +256,37 @@ export default function AnalyticsClient() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [month, periodFrom, periodTo]);
 
-  // Carga inicial y al cambiar de mes
-  useEffect(() => { fetchData(month); }, [month, fetchData]);
+  // Carga inicial, al cambiar de mes o al cambiar el rango
+  useEffect(() => { fetchData(); }, [fetchData]);
 
   // Auto-refresh silencioso cada 30 s
   useEffect(() => {
-    const id = setInterval(() => fetchData(month, true), 30_000);
+    const id = setInterval(() => fetchData(true), 30_000);
     return () => clearInterval(id);
-  }, [month, fetchData]);
+  }, [fetchData]);
 
   // Navegación de mes
   function prevMonth() {
     const [y, m] = month.split("-").map(Number);
     const d = new Date(y, m - 2, 1);
-    setSelectedDay(null);
     setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
   }
   function nextMonth() {
     const [y, m] = month.split("-").map(Number);
     const d = new Date(y, m, 1);
-    setSelectedDay(null);
     setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
   }
 
-  function applyDateFilter(iso: string) {
-    if (!iso) {
-      setSelectedDay(null);
+  function changeRange(from: string, to: string) {
+    if (from && to && from > to) {
+      setRangeFrom(to);
+      setRangeTo(from);
       return;
     }
-    const ym = iso.slice(0, 7);
-    if (ym !== month) setMonth(ym);
-    setSelectedDay(iso);
+    setRangeFrom(from);
+    setRangeTo(to);
   }
 
   const [year, mo] = month.split("-").map(Number);
@@ -285,36 +299,66 @@ export default function AnalyticsClient() {
   // Ajustar a lunes=0
   const startOffset = (firstDay + 6) % 7;
 
-  // Datos para el gráfico de barras (cobertura por día del mes)
-  const barData = Array.from({ length: daysInMonth }, (_, i) => {
-    const key = `${month}-${String(i + 1).padStart(2, "0")}`;
-    const d = data?.days[key];
-    return { day: i + 1, covers: d?.covers ?? 0, reservas: d?.reservations ?? 0 };
-  });
+  const analysisLabel = customRange
+    ? periodFrom === periodTo
+      ? fmtDate(periodFrom)
+      : `${fmtDate(periodFrom)} – ${fmtDate(periodTo)}`
+    : monthLabelCap;
 
-  const selectedDayData = selectedDay ? data?.days[selectedDay] : null;
+  function datesInRange(from: string, to: string) {
+    const dates: string[] = [];
+    const cursor = new Date(`${from}T00:00:00`);
+    const end = new Date(`${to}T00:00:00`);
+    while (cursor <= end) {
+      const y = cursor.getFullYear();
+      const m = String(cursor.getMonth() + 1).padStart(2, "0");
+      const d = String(cursor.getDate()).padStart(2, "0");
+      dates.push(`${y}-${m}-${d}`);
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    return dates;
+  }
 
-  const pieData = selectedDayData
-    ? Object.entries(selectedDayData.menus).map(([name, value]) => ({ name, value }))
-    : data
-      ? Object.entries(data.menuTotals).map(([name, value]) => ({ name, value }))
-      : [];
+  const periodDates = customRange ? datesInRange(periodFrom, periodTo) : [];
 
-  const kpis = selectedDay
-    ? {
-        reservations: selectedDayData?.reservations ?? 0,
-        covers: selectedDayData?.covers ?? 0,
-        deposit: selectedDayData?.list.reduce((s, r) => s + Number(r.depositAmount), 0) ?? 0,
-        lunch: selectedDayData?.list.filter((r) => r.reservationTime.startsWith("13") || r.reservationTime.startsWith("14")).reduce((s, r) => s + r.numberOfPeople, 0) ?? 0,
-        dinner: selectedDayData?.list.filter((r) => !(r.reservationTime.startsWith("13") || r.reservationTime.startsWith("14"))).reduce((s, r) => s + r.numberOfPeople, 0) ?? 0,
-      }
-    : {
-        reservations: data?.totalReservations ?? 0,
-        covers: data?.totalCovers ?? 0,
-        deposit: data?.depositTotal ?? 0,
-        lunch: data?.command?.lunchCovers ?? 0,
-        dinner: data?.command?.dinnerCovers ?? 0,
-      };
+  // Datos para el gráfico de barras
+  const barData = customRange
+    ? periodDates.length > 62
+      ? Object.values(periodDates.reduce<Record<string, { day: string; covers: number; reservas: number }>>((acc, iso) => {
+          const label = new Date(`${iso}T00:00:00`).toLocaleDateString("es-ES", { month: "short", year: "2-digit" });
+          if (!acc[label]) acc[label] = { day: label, covers: 0, reservas: 0 };
+          acc[label].covers += data?.days[iso]?.covers ?? 0;
+          acc[label].reservas += data?.days[iso]?.reservations ?? 0;
+          return acc;
+        }, {}))
+      : periodDates.map((iso) => ({
+          day: `${iso.slice(8, 10)}/${iso.slice(5, 7)}`,
+          covers: data?.days[iso]?.covers ?? 0,
+          reservas: data?.days[iso]?.reservations ?? 0,
+        }))
+    : Array.from({ length: daysInMonth }, (_, i) => {
+        const key = `${month}-${String(i + 1).padStart(2, "0")}`;
+        const d = data?.days[key];
+        return { day: String(i + 1), covers: d?.covers ?? 0, reservas: d?.reservations ?? 0 };
+      });
+
+  const pieData = data
+    ? Object.entries(data.menuTotals).map(([name, value]) => ({ name, value }))
+    : [];
+
+  const periodReservations = customRange
+    ? Object.values(data?.days ?? {})
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .flatMap((day) => day.list.map((reservation) => ({ ...reservation, date: day.date })))
+    : [];
+
+  const kpis = {
+    reservations: data?.totalReservations ?? 0,
+    covers: data?.totalCovers ?? 0,
+    deposit: data?.depositTotal ?? 0,
+    lunch: data?.command?.lunchCovers ?? 0,
+    dinner: data?.command?.dinnerCovers ?? 0,
+  };
 
   return (
     <div className="space-y-6">
@@ -331,7 +375,7 @@ export default function AnalyticsClient() {
                 : "Cargando…"}
             </p>
             <button
-              onClick={() => fetchData(month, true)}
+              onClick={() => fetchData(true)}
               disabled={loading || refreshing}
               title="Actualizar ahora"
               className="ml-1 p-1 text-gray-400 hover:text-primary transition-colors disabled:opacity-40"
@@ -344,7 +388,7 @@ export default function AnalyticsClient() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button
-            onClick={() => data && exportExcel(data, monthLabelCap)}
+            onClick={() => data && exportExcel(data, analysisLabel)}
             disabled={!data || loading}
             className="flex items-center gap-2 px-4 py-2 text-xs tracking-wider uppercase border border-green-600 text-green-700 hover:bg-green-600 hover:text-white transition-colors disabled:opacity-40"
           >
@@ -352,7 +396,7 @@ export default function AnalyticsClient() {
             Excel
           </button>
           <button
-            onClick={() => data && exportPDF(data, monthLabelCap)}
+            onClick={() => data && exportPDF(data, analysisLabel)}
             disabled={!data || loading}
             className="flex items-center gap-2 px-4 py-2 text-xs tracking-wider uppercase border border-red-600 text-red-700 hover:bg-red-600 hover:text-white transition-colors disabled:opacity-40"
           >
@@ -373,18 +417,25 @@ export default function AnalyticsClient() {
             <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
           </button>
         </div>
-        <div className="flex items-center gap-2">
-          <label className="text-xs tracking-wider uppercase text-gray-400">Filtrar día</label>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="text-xs tracking-wider uppercase text-gray-400">Desde</label>
           <input
             type="date"
-            value={selectedDay ?? ""}
-            onChange={(e) => applyDateFilter(e.target.value)}
+            value={rangeFrom}
+            onChange={(e) => changeRange(e.target.value, rangeTo)}
             className="border border-gray-200 px-3 py-1.5 text-sm"
           />
-          {selectedDay && (
+          <label className="text-xs tracking-wider uppercase text-gray-400">Hasta</label>
+          <input
+            type="date"
+            value={rangeTo}
+            onChange={(e) => changeRange(rangeFrom, e.target.value)}
+            className="border border-gray-200 px-3 py-1.5 text-sm"
+          />
+          {customRange && (
             <button
               type="button"
-              onClick={() => setSelectedDay(null)}
+              onClick={() => changeRange("", "")}
               className="text-xs tracking-wider uppercase text-gray-500 hover:text-primary"
             >
               Ver mes
@@ -426,17 +477,19 @@ export default function AnalyticsClient() {
                 const dayNum = i + 1;
                 const key = `${month}-${String(dayNum).padStart(2, "0")}`;
                 const d = data?.days[key];
-                const isSelected = selectedDay === key;
+                const inRange = customRange && key >= periodFrom && key <= periodTo;
+                const isEndpoint = key === periodFrom || key === periodTo;
                 const isToday = key === new Date().toISOString().split("T")[0];
 
                 return (
                   <button
                     key={key}
-                    onClick={() => setSelectedDay(isSelected ? null : key)}
+                    onClick={() => changeRange(key, key)}
                     className={`min-h-[80px] border-r border-b border-gray-100 p-2 text-left transition-all hover:ring-2 hover:ring-accent/40 focus:outline-none
                       ${d ? occupancyColor(d.covers) : "bg-white"}
                       ${d ? occupancyBorder(d.covers) : "border-gray-100"}
-                      ${isSelected ? "ring-2 ring-accent" : ""}
+                      ${inRange ? "ring-1 ring-inset ring-accent/70" : ""}
+                      ${isEndpoint ? "ring-2 ring-accent" : ""}
                     `}
                   >
                     <span className={`text-xs font-medium ${isToday ? "bg-primary text-white rounded-full w-5 h-5 flex items-center justify-center" : "text-gray-600"}`}>
@@ -464,10 +517,10 @@ export default function AnalyticsClient() {
             </div>
           </div>
 
-          {selectedDay && (
+          {customRange && (
             <p className="text-sm text-gray-600">
-              Filtrando el <strong>{fmtDate(selectedDay)}</strong>
-              {selectedDayData ? ` · ${selectedDayData.covers} comensales · ${selectedDayData.reservations} reservas` : " · sin reservas"}
+              Acumulado del <strong>{fmtDate(periodFrom)}</strong> al <strong>{fmtDate(periodTo)}</strong>
+              {` · ${kpis.covers} comensales · ${kpis.reservations} reservas`}
             </p>
           )}
 
@@ -494,7 +547,7 @@ export default function AnalyticsClient() {
             </div>
           </div>
 
-          {data?.command && !selectedDay && (
+          {data?.command && (
             <>
               <div>
                 <h2 className="text-xs tracking-wider uppercase text-gray-500 mb-3">Cuadro de mando</h2>
@@ -528,7 +581,7 @@ export default function AnalyticsClient() {
                   <p className="text-sm flex justify-between py-1"><span className="text-gray-500">Cena</span><strong>{kpis.dinner} comensales</strong></p>
                 </div>
                 <div className="bg-white border border-gray-200 p-5">
-                  <h3 className="text-xs tracking-wider uppercase text-gray-500 mb-4">{selectedDay ? "Reservas del día" : "Reservas del mes"}</h3>
+                  <h3 className="text-xs tracking-wider uppercase text-gray-500 mb-4">{customRange ? "Reservas del periodo" : "Reservas del mes"}</h3>
                   <p className="text-sm flex justify-between py-1 border-b border-gray-50"><span className="text-gray-500">Confirmadas</span><strong>{data.command.statusCount.confirmed}</strong></p>
                   <p className="text-sm flex justify-between py-1 border-b border-gray-50"><span className="text-gray-500">Canceladas</span><strong>{data.command.statusCount.cancelled}</strong></p>
                   <p className="text-sm flex justify-between py-1 border-b border-gray-50"><span className="text-gray-500">Pago rechazado</span><strong>{data.command.statusCount.rejected}</strong></p>
@@ -536,13 +589,13 @@ export default function AnalyticsClient() {
                 </div>
                 <div className="bg-white border border-gray-200 p-5">
                   <h3 className="text-xs tracking-wider uppercase text-gray-500 mb-4">Bonos</h3>
-                  <p className="text-sm flex justify-between py-1 border-b border-gray-50"><span className="text-gray-500">Vendidos este mes</span><strong>{data.command.giftCards.sold} · {data.command.giftCards.soldValue.toFixed(0)}€</strong></p>
-                  <p className="text-sm flex justify-between py-1 border-b border-gray-50"><span className="text-gray-500">Canjeados este mes</span><strong>{data.command.giftCards.redeemed}</strong></p>
+                  <p className="text-sm flex justify-between py-1 border-b border-gray-50"><span className="text-gray-500">{customRange ? "Vendidos en el periodo" : "Vendidos este mes"}</span><strong>{data.command.giftCards.sold} · {data.command.giftCards.soldValue.toFixed(0)}€</strong></p>
+                  <p className="text-sm flex justify-between py-1 border-b border-gray-50"><span className="text-gray-500">{customRange ? "Canjeados en el periodo" : "Canjeados este mes"}</span><strong>{data.command.giftCards.redeemed}</strong></p>
                   <p className="text-sm flex justify-between py-1"><span className="text-gray-500">En circulación</span><strong>{data.command.giftCards.circulating} · {data.command.giftCards.circulatingValue.toFixed(0)}€</strong></p>
                 </div>
               </div>
 
-              {!selectedDay && data.command.occupancy.some((d) => d.covers > 0) && (
+              {(!customRange || periodFrom !== periodTo) && data.command.occupancy.some((d) => d.covers > 0) && (
                 <div className="bg-white border border-gray-200 p-5">
                   <h3 className="text-xs tracking-wider uppercase text-gray-500 mb-5">Ocupación por día</h3>
                   <div className="grid grid-cols-5 gap-2">
@@ -561,7 +614,7 @@ export default function AnalyticsClient() {
                 <div className="bg-white border border-gray-200 overflow-hidden">
                   <div className="px-5 py-4 border-b border-gray-100">
                     <h3 className="text-xs tracking-wider uppercase text-gray-500">Clientes que repiten</h3>
-                    <p className="text-xs text-gray-400 mt-1">Historial completo · 2 o más visitas confirmadas</p>
+                    <p className="text-xs text-gray-400 mt-1">Con reserva en el periodo · historial completo de visitas</p>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
@@ -595,21 +648,27 @@ export default function AnalyticsClient() {
             </>
           )}
 
-          {/* ── PANEL DE DÍA SELECCIONADO ── */}
-          {selectedDay && selectedDayData && (
+          {/* ── RESERVAS DEL RANGO ── */}
+          {customRange && (
             <div className="bg-white border border-gray-200">
               <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
                 <h3 className="font-serif font-light text-lg">
-                  {fmtDate(selectedDay)} — {selectedDayData.covers} comensales · {selectedDayData.reservations} reservas
+                  {analysisLabel} — {kpis.covers} comensales · {kpis.reservations} reservas
                 </h3>
-                <button onClick={() => setSelectedDay(null)} className="text-gray-400 hover:text-gray-700">
+                <button onClick={() => changeRange("", "")} className="text-gray-400 hover:text-gray-700">
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                 </button>
               </div>
-              <div className="overflow-x-auto">
+              {periodReservations.length === 0 ? (
+                <p className="px-5 py-8 text-sm text-gray-400">No hay reservas confirmadas en este periodo</p>
+              ) : (
+              <div className="overflow-auto max-h-[520px]">
                 <table className="w-full text-sm">
-                  <thead className="bg-gray-50 border-b border-gray-100">
+                  <thead className="bg-gray-50 border-b border-gray-100 sticky top-0">
                     <tr>
+                      {periodFrom !== periodTo && (
+                        <th className="px-4 py-3 text-left text-xs tracking-wider uppercase text-gray-500">Fecha</th>
+                      )}
                       <th className="px-4 py-3 text-left text-xs tracking-wider uppercase text-gray-500">Hora</th>
                       <th className="px-4 py-3 text-left text-xs tracking-wider uppercase text-gray-500">Cliente</th>
                       <th className="px-4 py-3 text-left text-xs tracking-wider uppercase text-gray-500">Menú</th>
@@ -619,8 +678,11 @@ export default function AnalyticsClient() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {selectedDayData.list.map((r) => (
+                    {periodReservations.map((r) => (
                       <tr key={r.id} className="hover:bg-gray-50">
+                        {periodFrom !== periodTo && (
+                          <td className="px-4 py-3 whitespace-nowrap">{fmtDate(r.date)}</td>
+                        )}
                         <td className="px-4 py-3 font-medium">{r.reservationTime}</td>
                         <td className="px-4 py-3">
                           <p className="font-medium">{r.firstName} {r.lastName}</p>
@@ -648,19 +710,22 @@ export default function AnalyticsClient() {
                   </tbody>
                 </table>
               </div>
+              )}
             </div>
           )}
 
           {/* ── GRÁFICO DE BARRAS ── */}
           <div className="bg-white border border-gray-200 p-5">
-            <h3 className="text-xs tracking-wider uppercase text-gray-500 mb-5">Comensales por día</h3>
+            <h3 className="text-xs tracking-wider uppercase text-gray-500 mb-5">
+              {periodDates.length > 62 ? "Comensales por mes" : "Comensales por día"}
+            </h3>
             <ResponsiveContainer width="100%" height={180}>
               <BarChart data={barData} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-                <XAxis dataKey="day" tick={{ fontSize: 10 }} interval={1} />
+                <XAxis dataKey="day" tick={{ fontSize: 10 }} interval={barData.length > 20 ? Math.ceil(barData.length / 12) : 0} />
                 <YAxis tick={{ fontSize: 10 }} />
                 <Tooltip
                   formatter={(v, name) => [v, name === "covers" ? "Comensales" : "Reservas"]}
-                  labelFormatter={(l) => `Día ${l}`}
+                  labelFormatter={(l) => periodDates.length > 62 ? String(l) : `Día ${l}`}
                 />
                 <Bar dataKey="covers" name="Comensales" radius={[2, 2, 0, 0]}>
                   {barData.map((entry, index) => (
