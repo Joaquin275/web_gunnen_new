@@ -49,6 +49,7 @@ function preauthAgeInfo(r: Reservation) {
 function statusLabel(status: string) {
   if (status === "CONFIRMED") return { label: "Confirmada", cls: "bg-green-100 text-green-700" };
   if (status === "CANCELLED") return { label: "Cancelada", cls: "bg-red-100 text-red-700" };
+  if (status === "FAILED") return { label: "Fallida", cls: "bg-red-100 text-red-700" };
   return { label: "Pendiente pago", cls: "bg-amber-100 text-amber-700" };
 }
 

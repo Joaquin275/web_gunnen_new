@@ -68,6 +68,7 @@ model TimeSlot {
 
 enum ReservationStatus {
   PENDING_PAYMENT
+  FAILED
   CONFIRMED
   CANCELLED
   COMPLETED

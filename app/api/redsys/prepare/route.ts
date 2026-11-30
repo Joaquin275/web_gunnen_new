@@ -17,9 +17,12 @@ import {
   isHarmonyValid,
   defaultHarmony,
 } from "@/lib/menus";
+import { expirePendingReservations } from "@/lib/pending-reservations";
 
 export async function POST(request: Request) {
   try {
+    await expirePendingReservations();
+
     const data = await request.json();
     const {
       date, time, firstName, lastName, email, phone,
@@ -97,7 +100,11 @@ export async function POST(request: Request) {
         reservationTime: time,
         status: "PENDING_PAYMENT",
       },
-      data: { status: "CANCELLED" },
+      data: {
+        status: "FAILED",
+        redsysStatus: "REJECTED",
+        redsysResponse: "REPLACED_BY_NEW_ATTEMPT",
+      },
     });
 
     const reservation = await prisma.reservation.create({

@@ -19,6 +19,7 @@ import {
   dateKeyToUtcDate,
   isSameDayReminderWindow,
 } from "@/lib/timezone";
+import { expirePendingReservations } from "@/lib/pending-reservations";
 
 export const dynamic = "force-dynamic";
 
@@ -147,7 +148,9 @@ export async function GET(request: NextRequest) {
   const mode = (request.nextUrl.searchParams.get("mode") || "all") as CronMode | "all";
 
   try {
+    const expiredPending = await expirePendingReservations();
     const results: Record<string, unknown> = { ok: true, madridNow: madridDateKey() };
+    results.failedPayments = expiredPending.count;
 
     if (mode === "24h" || mode === "all") {
       results.reminder24h = await handle24hReminders();

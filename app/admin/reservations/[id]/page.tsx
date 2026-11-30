@@ -9,9 +9,12 @@ import MarkExpiredButton from "./MarkExpiredButton";
 import EditReservationForm from "./EditReservationForm";
 import { getPreauthAgeInfo } from "@/lib/preauth";
 import { getMenuBase } from "@/lib/menus";
+import { expirePendingReservations } from "@/lib/pending-reservations";
 
 export default async function ReservationDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await expirePendingReservations();
+
   const r = await prisma.reservation.findUnique({
     where: { id },
     include: { giftCard: true },
@@ -21,6 +24,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
   const statusMap: Record<string, { label: string; cls: string }> = {
     CONFIRMED: { label: "Confirmada", cls: "bg-green-100 text-green-700" },
     CANCELLED: { label: "Cancelada", cls: "bg-red-100 text-red-700" },
+    FAILED: { label: "Fallida", cls: "bg-red-100 text-red-700" },
     PENDING_PAYMENT: { label: "Pendiente de pago", cls: "bg-amber-100 text-amber-700" },
   };
   const redsysStatusMap: Record<string, { label: string; cls: string }> = {
@@ -63,7 +67,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
 
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <h1 className="text-3xl font-serif font-light">Reserva #{r.id.slice(-6).toUpperCase()}</h1>
-        {r.status !== "CANCELLED" && (
+        {!["CANCELLED", "FAILED"].includes(r.status) && (
           <EditReservationForm
             id={id}
             initial={{
@@ -287,7 +291,7 @@ export default async function ReservationDetailPage({ params }: { params: Promis
       )}
 
       {/* Acción: cancelar reserva */}
-      {r.status !== "CANCELLED" && (
+      {!["CANCELLED", "FAILED"].includes(r.status) && (
         <div className="bg-red-50 border border-red-200 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <p className="font-medium text-red-800">Cancelar reserva</p>

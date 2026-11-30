@@ -5,7 +5,7 @@
  * Redsys redirige aquí si el pago fue rechazado o cancelado por el usuario.
  */
 
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 
@@ -14,9 +14,14 @@ function ReservaKoContent() {
   const reservationId = searchParams.get("reservationId");
 
   useEffect(() => {
-    // Si tenemos reservationId, ya fue marcada como CANCELLED en el notify
     if (reservationId) {
-      console.log("Reserva rechazada:", reservationId);
+      fetch("/api/reservations/payment-failed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reservationId }),
+      }).catch((error) => {
+        console.error("No se pudo registrar el pago fallido:", error);
+      });
     }
   }, [reservationId]);
 

@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getWeeklySchedule, getActiveSlotsForDay } from "@/lib/schedule";
+import { expirePendingReservations } from "@/lib/pending-reservations";
 
 export async function GET(request: Request) {
   try {
+    await expirePendingReservations();
+
     const { searchParams } = new URL(request.url);
     const dateParam = searchParams.get("date");
     const excludeId = searchParams.get("excludeId");

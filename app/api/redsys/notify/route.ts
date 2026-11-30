@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
     const updated = await prisma.reservation.update({
       where: { id: reservation.id },
       data: {
-        status: approved ? "CONFIRMED" : "CANCELLED",
+        status: approved ? "CONFIRMED" : "FAILED",
         redsysStatus: approved ? "PREAUTHORIZED" : "REJECTED",
         redsysAuthCode: authCode,
         redsysResponse: dsResponse,
