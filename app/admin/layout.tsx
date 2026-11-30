@@ -15,6 +15,8 @@ const navigation = [
   { name: "Cupones", href: "/admin/coupons" },
   { name: "Bonos Regalo", href: "/admin/giftcards" },
   { name: "Prensa", href: "/admin/press" },
+  { name: "Crítica gastronómica", href: "/admin/criticas" },
+  { name: "Premios", href: "/admin/reconocimientos" },
   { name: "Configuración", href: "/admin/settings" },
 ];
 

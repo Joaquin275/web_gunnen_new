@@ -8,6 +8,8 @@ const navigation = [
   { name: "Inicio", href: "/" },
   { name: "Quiénes somos", href: "/quienes-somos" },
   { name: "Menús", href: "/menus" },
+  { name: "Crítica gastronómica", href: "/critica-gastronomica" },
+  { name: "Premios", href: "/premios-reconocimientos" },
   { name: "Prensa", href: "/prensa" },
   { name: "Regala", href: "/regala" },
   { name: "Reservas", href: "/reservas" },
