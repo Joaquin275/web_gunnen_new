@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { expirePendingReservations } from "@/lib/pending-reservations";
 
 const WEEKDAYS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 
@@ -12,6 +13,8 @@ function isLunch(time: string) {
 export async function GET(request: Request) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+
+  await expirePendingReservations();
 
   const { searchParams } = new URL(request.url);
   const monthParam = searchParams.get("month");
@@ -67,8 +70,8 @@ export async function GET(request: Request) {
     }),
   ]);
 
-  const active = monthReservations.filter((r) => r.status !== "CANCELLED");
   const confirmed = monthReservations.filter((r) => r.status === "CONFIRMED");
+  const active = confirmed;
 
   const byDay: Record<string, {
     date: string;
