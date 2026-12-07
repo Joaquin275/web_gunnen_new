@@ -21,7 +21,7 @@ const menusData: Record<
     price: "100€",
     description:
       "Nuestra invitación a entrar hasta la cocina, a olvidarte del reloj y de las prisas. Un recorrido más extenso por nuestra forma de entender la materia prima y el entorno.",
-    duration: "14 bocados · 11 del mundo salado + 3 del mundo dulce",
+    duration: "14 bocados · 12 del mundo salado + 2 del mundo dulce",
     image: "/images/menus/tempo-2.jpg",
     imageAlt: "Menú Tempo Gunnen",
     allergens: ["Gluten", "Lácteos", "Pescado", "Marisco", "Frutos secos"],

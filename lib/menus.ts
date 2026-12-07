@@ -27,7 +27,7 @@ export const MENUS: Record<string, MenuConfig> = {
     basePrice: 100,
     maridajePrice: 45,
     noloPrice: 30,
-    courses: "14 bocados (11 del mundo salado + 3 del mundo dulce)",
+    courses: "14 bocados (12 del mundo salado + 2 del mundo dulce)",
     duration: "Experiencia completa",
     highlights: ["14 bocados totales", "Pan + Petit fours incluido", "Armonía con vino (+45€)", "Armonía No/Low (+30€)"],
   },

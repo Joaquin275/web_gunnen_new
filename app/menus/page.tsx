@@ -22,7 +22,7 @@ const menus = [
     image2: "/images/menus/tempo-2.jpg",
     description: "Nuestra invitación a entrar hasta la cocina, a olvidarte del reloj y de las prisas. Un recorrido más extenso por nuestra forma de entender la materia prima y el entorno.",
     highlights: [
-      "14 bocados (11 del mundo salado + 3 del mundo dulce)",
+      "14 bocados (12 del mundo salado + 2 del mundo dulce)",
       "Incluye pan + petit fours",
       "Propuesta de Armonía con vino (+45€)",
       "Propuesta de Armonía No/Low elaboración propia (+30€)",
