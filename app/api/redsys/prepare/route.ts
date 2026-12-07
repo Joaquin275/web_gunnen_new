@@ -18,6 +18,7 @@ import {
   defaultHarmony,
 } from "@/lib/menus";
 import { expirePendingReservations } from "@/lib/pending-reservations";
+import { getEnabledMenuIdsForDate } from "@/lib/schedule";
 
 export async function POST(request: Request) {
   try {
@@ -52,6 +53,14 @@ export async function POST(request: Request) {
     if (!menu) {
       return NextResponse.json(
         { error: "Menú inválido. Vuelve atrás y selecciona un menú." },
+        { status: 400 }
+      );
+    }
+
+    const enabledMenus = await getEnabledMenuIdsForDate(date);
+    if (!enabledMenus.includes(menu.id)) {
+      return NextResponse.json(
+        { error: `El ${menu.displayName} no está disponible el día seleccionado. Elige otro menú u otra fecha.` },
         { status: 400 }
       );
     }

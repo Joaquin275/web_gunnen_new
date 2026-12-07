@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { notifyReservationConfirmed } from "@/lib/email";
 import { calcOrderTotal, getMenuById, defaultHarmony, isHarmonyValid } from "@/lib/menus";
+import { getEnabledMenuIdsForDate } from "@/lib/schedule";
 
 export async function POST(request: Request) {
   try {
@@ -37,6 +38,15 @@ export async function POST(request: Request) {
 
     const people = numberOfPeople || 2;
     const menu = getMenuById(menuId);
+    if (menu) {
+      const enabledMenus = await getEnabledMenuIdsForDate(date);
+      if (!enabledMenus.includes(menu.id)) {
+        return NextResponse.json(
+          { error: `El ${menu.displayName} no está disponible el día seleccionado. Elige otro menú u otra fecha.` },
+          { status: 400 }
+        );
+      }
+    }
     const harmony = {
       none: Number(harmonyNone ?? people),
       vino: Number(harmonyVino ?? 0),

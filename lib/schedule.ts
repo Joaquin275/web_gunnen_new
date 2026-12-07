@@ -4,17 +4,23 @@
 
 import { prisma } from "@/lib/prisma";
 import {
+  ALL_MENU_IDS,
+  dayOfWeekFromDateKey,
   defaultWeeklySchedule,
+  getEnabledMenuIds,
   type DaySchedule,
 } from "@/lib/schedule-types";
 
 export type { DaySchedule, ScheduleSlot } from "@/lib/schedule-types";
 export {
   DAY_NAMES,
+  ALL_MENU_IDS,
   defaultWeeklySchedule,
   getDaySchedule,
   getOpenDayNumbers,
   getActiveSlotsForDay,
+  getEnabledMenuIds,
+  dayOfWeekFromDateKey,
 } from "@/lib/schedule-types";
 
 export async function getWeeklySchedule(): Promise<DaySchedule[]> {
@@ -44,6 +50,9 @@ export async function getWeeklySchedule(): Promise<DaySchedule[]> {
 export async function saveWeeklySchedule(schedule: DaySchedule[]): Promise<DaySchedule[]> {
   const normalized = schedule.map((day) => ({
     ...day,
+    ...(Array.isArray(day.menus)
+      ? { menus: ALL_MENU_IDS.filter((id) => day.menus!.includes(id)) }
+      : {}),
     slots: day.slots
       .map((s) => ({
         ...s,
@@ -65,4 +74,10 @@ export async function saveWeeklySchedule(schedule: DaySchedule[]): Promise<DaySc
   });
 
   return normalized;
+}
+
+/** Menús que se pueden reservar en una fecha concreta (YYYY-MM-DD). */
+export async function getEnabledMenuIdsForDate(dateKey: string): Promise<string[]> {
+  const schedule = await getWeeklySchedule();
+  return getEnabledMenuIds(schedule, dayOfWeekFromDateKey(dateKey));
 }

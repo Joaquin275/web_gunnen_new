@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { DAY_NAMES, type DaySchedule, type ScheduleSlot } from "@/lib/schedule-types";
+import { ALL_MENU_IDS, DAY_NAMES, type DaySchedule, type ScheduleSlot } from "@/lib/schedule-types";
+import { MENU_LIST } from "@/lib/menus";
 
 function newSlot(): ScheduleSlot {
   return {
@@ -31,6 +32,12 @@ export default function AvailabilityClient() {
     setSchedule((s) =>
       s.map((d) => (d.dayOfWeek === dayOfWeek ? { ...d, ...patch } : d))
     );
+  };
+
+  const toggleMenu = (day: DaySchedule, menuId: string, enabled: boolean) => {
+    const current = day.menus ?? ALL_MENU_IDS;
+    const next = enabled ? [...current, menuId] : current.filter((id) => id !== menuId);
+    updateDay(day.dayOfWeek, { menus: ALL_MENU_IDS.filter((id) => next.includes(id)) });
   };
 
   const updateSlot = (dayOfWeek: number, slotId: string, patch: Partial<ScheduleSlot>) => {
@@ -152,6 +159,34 @@ export default function AvailabilityClient() {
               )}
             </div>
 
+            {/* Menús disponibles ese día */}
+            {day.isOpen && (
+              <div className="mb-4 pb-4 border-b border-gray-100">
+                <p className="text-xs tracking-wider uppercase text-gray-400 mb-2">Menús disponibles</p>
+                <div className="flex flex-wrap gap-x-6 gap-y-2">
+                  {MENU_LIST.map((menu) => {
+                    const enabled = (day.menus ?? ALL_MENU_IDS).includes(menu.id);
+                    return (
+                      <label key={menu.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={enabled}
+                          onChange={(e) => toggleMenu(day, menu.id, e.target.checked)}
+                          className="w-4 h-4 accent-primary"
+                        />
+                        <span className={enabled ? "text-gray-800" : "text-gray-400 line-through"}>
+                          {menu.displayName}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {(day.menus ?? ALL_MENU_IDS).length === 0 && (
+                  <p className="text-xs text-red-600 mt-2">Habilita al menos un menú o cierra este día.</p>
+                )}
+              </div>
+            )}
+
             {/* Franjas horarias */}
             {!day.isOpen ? (
               <p className="text-sm text-gray-400 italic">Sin reservas este día</p>
@@ -256,6 +291,8 @@ export default function AvailabilityClient() {
       </div>
 
       <div className="bg-gray-50 border border-gray-100 p-4 text-sm text-gray-500">
+        Los menús marcados en cada día son los que el cliente podrá elegir al reservar esa fecha;
+        las reservas ya realizadas no se modifican.{" "}
         Las franjas horarias definen qué horas puede elegir el cliente al reservar.
         Cada franja representa una mesa disponible — si ya hay una reserva confirmada
         para esa hora, aparecerá como ocupada.

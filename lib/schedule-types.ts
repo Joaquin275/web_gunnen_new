@@ -1,3 +1,5 @@
+import { MENU_LIST } from "@/lib/menus";
+
 export interface ScheduleSlot {
   id: string;
   time: string;
@@ -10,6 +12,23 @@ export interface DaySchedule {
   dayOfWeek: number;
   isOpen: boolean;
   slots: ScheduleSlot[];
+  /** Menús reservables ese día. Si no existe, están todos disponibles. */
+  menus?: string[];
+}
+
+export const ALL_MENU_IDS = MENU_LIST.map((m) => m.id);
+
+/** IDs de menú disponibles para un día de la semana (todos si no se ha configurado). */
+export function getEnabledMenuIds(schedule: DaySchedule[], dayOfWeek: number): string[] {
+  const day = schedule.find((d) => d.dayOfWeek === dayOfWeek);
+  if (!day?.menus) return ALL_MENU_IDS;
+  return ALL_MENU_IDS.filter((id) => day.menus!.includes(id));
+}
+
+/** Día de la semana (0=domingo) de una fecha YYYY-MM-DD, sin depender de la zona horaria. */
+export function dayOfWeekFromDateKey(dateKey: string): number {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
 
 export const DAY_NAMES = [

@@ -147,7 +147,9 @@ export default function ReservasPage() {
             {currentStep === 2 && reservationData.date && (
               <Step2Time date={reservationData.date} onComplete={handleStep2Complete} onBack={handleBack} />
             )}
-            {currentStep === 3 && <Step3Menu onComplete={handleStep3Complete} onBack={handleBack} />}
+            {currentStep === 3 && reservationData.date && (
+              <Step3Menu date={reservationData.date} onComplete={handleStep3Complete} onBack={handleBack} />
+            )}
             {currentStep === 4 && reservationData.menuId && (
               <Step4People
                 minPeople={reservationData.minPeople}

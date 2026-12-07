@@ -1,15 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MENU_LIST, type MenuConfig } from "@/lib/menus";
 
 interface Step3MenuProps {
+  date: string;
   onComplete: (menu: MenuConfig) => void;
   onBack: () => void;
 }
 
-export default function Step3Menu({ onComplete, onBack }: Step3MenuProps) {
+export default function Step3Menu({ date, onComplete, onBack }: Step3MenuProps) {
   const [selectedMenu, setSelectedMenu] = useState<MenuConfig | null>(null);
+  const [enabledIds, setEnabledIds] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/availability/menus?date=${date}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d: { menus: string[] }) => { if (!cancelled) setEnabledIds(d.menus); })
+      // Si falla la consulta se muestran todos: el servidor valida igualmente al pagar.
+      .catch(() => { if (!cancelled) setEnabledIds(MENU_LIST.map((m) => m.id)); });
+    return () => { cancelled = true; };
+  }, [date]);
+
+  const menus = enabledIds ? MENU_LIST.filter((m) => enabledIds.includes(m.id)) : [];
 
   const handleContinue = () => {
     if (!selectedMenu) return;
@@ -23,8 +37,20 @@ export default function Step3Menu({ onComplete, onBack }: Step3MenuProps) {
         Elija la experiencia gastronómica. En el siguiente paso indicará comensales y armonía por persona.
       </p>
 
+      {enabledIds && menus.length === 1 && (
+        <p className="text-sm text-gray-500 -mt-4 mb-6">
+          Para el día seleccionado está disponible únicamente el {menus[0].displayName}.
+        </p>
+      )}
+
+      {!enabledIds && (
+        <div className="flex justify-center py-10">
+          <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+        </div>
+      )}
+
       <div className="space-y-4 mb-8">
-        {MENU_LIST.map((menu) => {
+        {menus.map((menu) => {
           const isSelected = selectedMenu?.id === menu.id;
 
           return (

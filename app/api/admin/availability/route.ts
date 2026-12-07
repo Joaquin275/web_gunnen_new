@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getWeeklySchedule, saveWeeklySchedule, type DaySchedule } from "@/lib/schedule";
+import { DAY_NAMES, getWeeklySchedule, saveWeeklySchedule, type DaySchedule } from "@/lib/schedule";
 
 export async function GET() {
   const schedule = await getWeeklySchedule();
@@ -13,6 +13,16 @@ export async function PUT(req: NextRequest) {
 
     if (!Array.isArray(schedule) || schedule.length !== 7) {
       return NextResponse.json({ error: "Formato de horario inválido" }, { status: 400 });
+    }
+
+    const dayWithoutMenus = schedule.find(
+      (d) => d.isOpen && Array.isArray(d.menus) && d.menus.length === 0
+    );
+    if (dayWithoutMenus) {
+      return NextResponse.json(
+        { error: `${DAY_NAMES[dayWithoutMenus.dayOfWeek]} está abierto pero no tiene ningún menú habilitado.` },
+        { status: 400 }
+      );
     }
 
     const saved = await saveWeeklySchedule(schedule);
