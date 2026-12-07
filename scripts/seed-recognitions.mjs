@@ -9,8 +9,8 @@ const rows = [
     organization: "Guía MICHELIN",
     description:
       "Gunnen forma parte de la selección de restaurantes de la Guía MICHELIN, un reconocimiento al trabajo del equipo y a nuestra forma de entender la cocina.",
-    image: "/images/logo/michelin-seleccionado.png",
-    awardedAt: new Date("2026-01-01T00:00:00.000Z"),
+    image: "/images/logo/michelin-seleccionado-2027.png",
+    awardedAt: new Date("2027-01-01T00:00:00.000Z"),
     sortOrder: 1,
   },
   {

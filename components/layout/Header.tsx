@@ -58,7 +58,7 @@ export default function Header() {
             />
             <div className={`border-l pl-2 sm:pl-3 flex items-center gap-2 sm:gap-3 transition-colors duration-300 ${isWhite ? "border-gray-200" : "border-white/40"}`}>
               <img
-                src="/images/logo/michelin-seleccionado.png"
+                src="/images/logo/michelin-seleccionado-2027.png"
                 alt="Michelin Seleccionado"
                 className="h-12 sm:h-16 md:h-20 w-auto"
               />
@@ -115,7 +115,7 @@ export default function Header() {
             />
             <div className="border-l border-white/30 pl-3 flex items-center gap-2 sm:gap-3">
               <img
-                src="/images/logo/michelin-seleccionado.png"
+                src="/images/logo/michelin-seleccionado-2027.png"
                 alt="Michelin Seleccionado"
                 className="h-11 w-auto"
               />
